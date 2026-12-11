@@ -396,6 +396,363 @@ fn weno5_integral_01(
     sigma_p * i_plus - sigma_m * i_minus
 }
 
+pub fn weno5_left_integral01(u: [f64; 5]) -> f64 {
+
+    let u0 = u[0];
+    let u1 = u[1];
+    let u2 = u[2];
+    let u3 = u[3];
+    let u4 = u[4];
+
+    // =====================================================
+    // 1. Candidate integrals
+    // =====================================================
+
+    let i0 =
+        (13.0 / 24.0) * u0
+        - (19.0 / 12.0) * u1
+        + (49.0 / 24.0) * u2;
+
+    let i1 =
+        (1.0 / 24.0) * u1
+        + (5.0 / 12.0) * u2
+        + (13.0 / 24.0) * u3;
+
+    let i2 =
+        (13.0 / 24.0) * u2
+        + (5.0 / 12.0) * u3
+        + (1.0 / 24.0) * u4;
+
+    // =====================================================
+    // 2. Smoothness indicators
+    // =====================================================
+
+    let beta0 =
+        (52.0 / 3.0)
+        * (u0 - 2.0*u1 + u2).powi(2)
+        + 4.0
+        * (u0 - 3.0*u1 + 2.0*u2).powi(2);
+
+    let beta1 =
+        (52.0 / 3.0)
+        * (u1 - 2.0*u2 + u3).powi(2)
+        + 4.0
+        * (u3 - u2).powi(2);
+
+    let beta2 =
+        (52.0 / 3.0)
+        * (u2 - 2.0*u3 + u4).powi(2)
+        + 4.0
+        * (u3 - u2).powi(2);
+
+    // =====================================================
+    // 3. Shi-Hu-Shu positive/negative weight splitting
+    // =====================================================
+
+    let sigma_p = 2097.0 / 1040.0;
+    let sigma_m = 1057.0 / 1040.0;
+
+    let dp0 = 17.0 / 6291.0;
+    let dp1 = 3596.0 / 6291.0;
+    let dp2 = 2678.0 / 6291.0;
+
+    let dm0 = 34.0 / 3171.0;
+    let dm1 = 1798.0 / 3171.0;
+    let dm2 = 1339.0 / 3171.0;
+
+    // =====================================================
+    // 4. Positive-group nonlinear weights
+    // =====================================================
+
+    let ap0 = dp0 / (constant::WENO_EPS + beta0).powi(2);
+    let ap1 = dp1 / (constant::WENO_EPS + beta1).powi(2);
+    let ap2 = dp2 / (constant::WENO_EPS + beta2).powi(2);
+
+    let ap_sum = ap0 + ap1 + ap2;
+
+    let wp0 = ap0 / ap_sum;
+    let wp1 = ap1 / ap_sum;
+    let wp2 = ap2 / ap_sum;
+
+    // =====================================================
+    // 5. Negative-group nonlinear weights
+    // =====================================================
+
+    let am0 = dm0 / (constant::WENO_EPS + beta0).powi(2);
+    let am1 = dm1 / (constant::WENO_EPS + beta1).powi(2);
+    let am2 = dm2 / (constant::WENO_EPS + beta2).powi(2);
+
+    let am_sum = am0 + am1 + am2;
+
+    let wm0 = am0 / am_sum;
+    let wm1 = am1 / am_sum;
+    let wm2 = am2 / am_sum;
+
+    // =====================================================
+    // 6. Positive and negative WENO integrals
+    // =====================================================
+
+    let i_plus =
+        wp0 * i0
+        + wp1 * i1
+        + wp2 * i2;
+
+    let i_minus =
+        wm0 * i0
+        + wm1 * i1
+        + wm2 * i2;
+
+    // =====================================================
+    // 7. Final WENO integral
+    // =====================================================
+
+    sigma_p * i_plus - sigma_m * i_minus
+}
+
+pub fn weno5_symmetric_integral01(u: [f64; 6]) -> f64 {
+
+    // =====================================================
+    // 1. Left-biased five-point stencil
+    //
+    // [-3/4, -1/4, 1/4, 3/4, 5/4]
+    // =====================================================
+
+    let u_left = [
+        u[0],
+        u[1],
+        u[2],
+        u[3],
+        u[4],
+    ];
+
+    let i_left = weno5_left_integral01(u_left);
+
+    // =====================================================
+    // 2. Right-biased five-point stencil
+    //
+    // [-1/4, 1/4, 3/4, 5/4, 7/4]
+    //
+    // Mirror transformation: x -> 1-x
+    // =====================================================
+
+    let u_right = [
+        u[5],
+        u[4],
+        u[3],
+        u[2],
+        u[1],
+    ];
+
+    let i_right = weno5_left_integral01(u_right);
+
+    // =====================================================
+    // 3. Symmetric averaging
+    // =====================================================
+
+    0.5 * (i_left + i_right)
+}
+
+
+fn residual_u_half(
+    u: [f64; 4],
+    u_half: f64,
+    conservative: f64,
+) -> f64 {
+    weno5_integral_01(u, u_half) - conservative
+}
+
+
+fn bisection_u_half(
+    u: [f64; 4],
+    conservative: f64,
+    mut left: f64,
+    mut right: f64,
+    mut fa: f64,
+    mut fb: f64,
+) -> f64 {
+
+    if fa.abs() <= constant::TOL {
+        return left;
+    }
+
+    if fb.abs() <= constant::TOL {
+        return right;
+    }
+
+    if fa * fb > 0.0 {
+        panic!("Bisection interval does not bracket a root!");
+    }
+
+    for _ in 0..constant::MAX_ITER {
+
+        let mid = left + 0.5 * (right - left);
+
+        // Floating-point stagnation
+        if mid == left || mid == right {
+            return mid;
+        }
+
+        let fm = residual_u_half(u, mid, conservative);
+
+        if fm.abs() <= constant::TOL
+            || (right - left).abs() <= constant::TOL {
+            return mid;
+        }
+
+        if fa * fm <= 0.0 {
+            right = mid;
+            fb = fm;
+        }
+        else {
+            left = mid;
+            fa = fm;
+        }
+    }
+
+    left + 0.5 * (right - left)
+}
+
+
+pub fn solve_u_half_bisection(
+    u: [f64; 4],
+    conservative: f64,
+    left: f64,
+    right: f64,
+) -> f64 {
+
+    // =====================================================
+    // 1. Smooth cubic predictor
+    // =====================================================
+
+    let baseline =
+        -(9.0 / 32.0) * u[0]
+        + (25.0 / 32.0) * u[1]
+        + (25.0 / 32.0) * u[2]
+        - (9.0 / 32.0) * u[3];
+
+    // =====================================================
+    // 2. Ensure left < right
+    // =====================================================
+
+    let (left, right) = if left <= right {
+        (left, right)
+    } else {
+        (right, left)
+    };
+
+    // =====================================================
+    // 3. Degenerate search interval
+    // =====================================================
+
+    if left == right {
+
+        let f = residual_u_half(u, left, conservative);
+
+        if f.abs() <= constant::TOL {
+            return left;
+        }
+
+        panic!(
+            "Zero-width search interval does not satisfy conservation!"
+        );
+    }
+
+    // =====================================================
+    // 4. Scan search interval
+    // =====================================================
+
+    let mut roots: Vec<f64> = Vec::new();
+
+    let mut xa = left;
+    let mut fa = residual_u_half(u, xa, conservative);
+
+    if fa.abs() <= constant::TOL {
+        roots.push(xa);
+    }
+
+    for j in 1..=constant::N_SCAN {
+
+        let xb = left
+            + (right - left)
+            * (j as f64)
+            / (constant::N_SCAN as f64);
+
+        let fb = residual_u_half(u, xb, conservative);
+
+        // Root on scan point
+        if fb.abs() <= constant::TOL {
+            roots.push(xb);
+        }
+
+        // Sign change: bracketed root
+        else if fa * fb < 0.0 {
+
+            let root = bisection_u_half(
+                u,
+                conservative,
+                xa,
+                xb,
+                fa,
+                fb,
+            );
+
+            roots.push(root);
+        }
+
+        xa = xb;
+        fa = fb;
+    }
+
+    // =====================================================
+    // 5. Check whether any root was found
+    // =====================================================
+
+    if roots.is_empty() {
+
+        panic!(
+            "No root found inside search interval [{}, {}]. \
+             Residual(left) = {}, Residual(right) = {}",
+            left,
+            right,
+            residual_u_half(u, left, conservative),
+            residual_u_half(u, right, conservative),
+        );
+    }
+
+    // =====================================================
+    // 6. Sort roots
+    // =====================================================
+
+    roots.sort_by(|a, b| a.total_cmp(b));
+
+    // =====================================================
+    // 7. Remove duplicate roots
+    // =====================================================
+
+    let mut unique_roots: Vec<f64> = Vec::new();
+
+    for root in roots {
+
+        if unique_roots.is_empty()
+            || (root - unique_roots[unique_roots.len() - 1]).abs()
+                > 10.0 * constant::TOL {
+
+            unique_roots.push(root);
+        }
+    }
+
+    // =====================================================
+    // 8. Select root closest to cubic predictor
+    // =====================================================
+
+    unique_roots
+        .into_iter()
+        .min_by(|a, b| {
+            (a - baseline).abs()
+                .total_cmp(&(b - baseline).abs())
+        })
+        .unwrap()
+}
 
 
 
@@ -519,5 +876,140 @@ fn solve_u_quat_bisection_test() {
         (recovered_conservative - conservative).abs(),
     );
 }
+
+
+#[test]
+fn weno5_left_integral01_exp_test() {
+
+    // U(x) = exp(x)
+
+    let u = [
+        (-0.75_f64).exp(),
+        (-0.25_f64).exp(),
+        (0.25_f64).exp(),
+        (0.75_f64).exp(),
+        (1.25_f64).exp(),
+    ];
+
+    let result = pr::weno5_left_integral01(u);
+
+    // Exact integral: integral_0^1 exp(x) dx = e - 1
+    let exact = std::f64::consts::E - 1.0;
+
+    let error = (result - exact).abs();
+
+    println!("WENO5 left integral  = {:.12}", result);
+    println!("Exact integral       = {:.12}", exact);
+    println!("Absolute error       = {:.12e}", error);
+
+    assert!(
+        error < 2e-3,
+        "WENO5 left integral error too large: {}",
+        error,
+    );
+}
+
+
+#[test]
+fn weno5_symmetric_integral01_exp_test() {
+
+    // U(x) = exp(x)
+
+    let u = [
+        (-0.75_f64).exp(),
+        (-0.25_f64).exp(),
+        (0.25_f64).exp(),
+        (0.75_f64).exp(),
+        (1.25_f64).exp(),
+        (1.75_f64).exp(),
+    ];
+
+    let result = pr::weno5_symmetric_integral01(u);
+
+    // Exact integral: integral_0^1 exp(x) dx = e - 1
+    let exact = std::f64::consts::E - 1.0;
+
+    let error = (result - exact).abs();
+
+    println!("WENO5 symmetric integral = {:.12}", result);
+    println!("Exact integral            = {:.12}", exact);
+    println!("Absolute error            = {:.12e}", error);
+
+    assert!(
+        error < 2e-3,
+        "WENO5 symmetric integral error too large: {}",
+        error,
+    );
+}
+
+
+#[test]
+fn solve_u_half_bisection_exp_test() {
+
+    // U(x) = exp(x)
+
+    // Known point values:
+    //
+    // u[0] = U(-3/4)
+    // u[1] = U(-1/4)
+    // u[2] = U( 5/4)
+    // u[3] = U( 7/4)
+
+    let u = [
+        (-0.75_f64).exp(),
+        (-0.25_f64).exp(),
+        (1.25_f64).exp(),
+        (1.75_f64).exp(),
+    ];
+
+    // Exact unknown value
+    let u_half_exact = (0.5_f64).exp();
+
+    // Exact conservative integral
+    let conservative = std::f64::consts::E - 1.0;
+
+    // Search interval
+    let left = 1.5;
+    let right = 1.8;
+
+    // Solve for U(1/2)
+    let result = pr::solve_u_half_bisection(
+        u,
+        conservative,
+        left,
+        right,
+    );
+
+    // Check reconstructed value
+    let error = (result - u_half_exact).abs();
+
+    println!("Reconstructed U(1/2) = {:.12}", result);
+    println!("Exact U(1/2)         = {:.12}", u_half_exact);
+    println!("Absolute error       = {:.12e}", error);
+
+    assert!(
+        error < 1.5e-2,
+        "U(1/2) reconstruction error too large: {}",
+        error,
+    );
+
+    // Check conservative constraint
+    let recovered_conservative =
+        pr::weno5_integral_01(u, result);
+
+    let conservation_error =
+        (recovered_conservative - conservative).abs();
+
+    println!("Conservative integral = {:.12}", recovered_conservative);
+    println!("Exact integral        = {:.12}", conservative);
+    println!("Conservation error    = {:.12e}", conservation_error);
+
+    assert!(
+        conservation_error < 1e-8,
+        "Conservation constraint not satisfied: {}",
+        conservation_error,
+    );
+}
+
 
 }
