@@ -140,6 +140,31 @@ fn quadratic_quarter(u: [f64;5])
     return -3.0/32.0*u[1] + 15.0/16.0*u[2] + 5.0/32.0*u[3]
 }
 
+fn bisection(residual: fn([f64;5],f64)-> f64, u:[f64;5],conservative: f64,left: f64,right:f64) 
+-> f64 {
+
+    let fa = residual(u,left);
+
+    for _ in 0..constant::MAX_ITER {
+        let mid = left + 0.5*(right - left);
+        if mid == left || mid == right {
+            return mid
+        }
+        let fm = residual(u,mid);
+        if fm.abs() <= constant::TOL || (right-left).abs() <= constant::TOL {
+            return mid
+        }
+        if fa*fm <= 0.0{
+            let right = mid;
+        }
+        else {
+            let left = mid;
+        }
+
+    }
+    return left + 0.5*(right - left)
+}
+
 pub fn solve_u_quat_bisection(u: [f64;5], conservative: f64, left: f64, right: f64)
 -> f64 {
     let baseline = quadratic_quarter(u);
@@ -170,3 +195,4 @@ pub fn solve_u_quat_bisection(u: [f64;5], conservative: f64, left: f64, right: f
         return 0.0
     }
 }
+
