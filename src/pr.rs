@@ -9,6 +9,9 @@ enum CellPosition {
     RIGHT,
 }
 
+
+///input stencil is at x = -2, -1, 0, 1, 2
+///output is the high-order integral approx in range from 0 to 0.5
 pub fn weno5_integral_half(u:[f64;5]) 
 -> f64 {
     let um2 = u[0];
@@ -184,36 +187,222 @@ fn bisection(
     left + 0.5 * (right - left)
 }
 
-pub fn solve_u_quat_bisection(u: [f64;5], conservative: f64, left: f64, right: f64)
--> f64 {
-    let baseline = quadratic_quarter(u);
-    if left >= right {
-        return 0.0
-    }
-    else {
-        let mut roots:Vec<f64> = vec![];
-        let xa = left;
-        let fa = weno6_integral_half(u, xa) - conservative;
-        if fa.abs() < constant::TOL {
-            roots.push(xa);
-        }
-
-        for j in 0..(constant::N_SCAN+1) {
-            let xb = left + (right - left) * (j as f64) /(constant::N_SCAN as f64);
-            let fb = weno6_integral_half(u, xb) - conservative;
-
-            if fb.abs() < constant::TOL {
-                roots.push(xb);
-            }
-
-            else if fa*fb < 0.0 {
-                
-            }
-        }
-
-        return 0.0
-    }
+fn residual(u: [f64;5],u_quat: f64, conservative: f64) -> f64 {
+    weno6_integral_half(u, u_quat) - conservative
 }
+
+pub fn solve_u_quat_bisection(
+    u: [f64; 5],
+    conservative: f64,
+    left: f64,
+    right: f64,
+) -> f64 {
+
+    let baseline = quadratic_quarter(u);
+
+    // Constant interval
+    if left == right {
+        return left;
+    }
+
+    // Ensure left < right
+    let (left, right) = if left < right {
+        (left, right)
+    } else {
+        (right, left)
+    };
+
+    // Residual function
+    let fa0 = residual(u, left, conservative);
+
+    let mut roots: Vec<f64> = Vec::new();
+
+    // Check left endpoint
+    if fa0.abs() <= constant::TOL {
+        roots.push(left);
+    }
+
+    // Scan the search interval
+    let mut xa = left;
+    let mut fa = fa0;
+
+    for j in 1..=N_SCAN {
+
+        let xb = left
+            + (right - left) * (j as f64) / (N_SCAN as f64);
+
+        let fb = residual(u, xb, conservative);
+
+        // Root at the right endpoint of current interval
+        if fb.abs() <= constant::TOL {
+            roots.push(xb);
+        }
+
+        // Sign change: root is bracketed
+        else if (fa < 0.0 && fb > 0.0)
+             || (fa > 0.0 && fb < 0.0) {
+
+            let root = bisection(
+                residual,
+                u,
+                conservative,
+                xa,
+                xb,
+            );
+
+            roots.push(root);
+        }
+
+        // Move to next scanning interval
+        xa = xb;
+        fa = fb;
+    }
+
+    // No root found
+    if roots.is_empty() {
+        panic!("No root found inside search interval");
+    }
+
+    // Select root closest to low-order predictor
+    roots
+        .into_iter()
+        .min_by(|a, b| {
+            (a - baseline).abs().total_cmp(
+                &(b - baseline).abs()
+            )
+        })
+        .unwrap()
+}
+
+/// weno approx of integral from 0 to 1
+/// 
+/// u is the list of value at x = -0.75, -0.25, 1.25, 1.75
+/// 
+/// u_half is the value at x = 0.5
+
+fn weno5_integral_01(
+    u: [f64; 4],
+    u_half: f64,
+) -> f64 {
+
+    let u0 = u[0];
+    let u1 = u[1];
+    let u3 = u[2];
+    let u4 = u[3];
+    let u2 = u_half;
+
+    // =====================================================
+    // 1. Candidate integrals
+    // =====================================================
+
+    let i0 =
+        (2.0 / 15.0) * u0
+        - (2.0 / 9.0) * u1
+        + (49.0 / 45.0) * u2;
+
+    let i1 =
+        (2.0 / 27.0) * u1
+        + (23.0 / 27.0) * u2
+        + (2.0 / 27.0) * u3;
+
+    let i2 =
+        (49.0 / 45.0) * u2
+        - (2.0 / 9.0) * u3
+        + (2.0 / 15.0) * u4;
+
+    // =====================================================
+    // 2. Smoothness indicators
+    // =====================================================
+
+    let beta0 =
+        (832.0 / 675.0)
+        * (3.0*u0 - 5.0*u1 + 2.0*u2).powi(2)
+        + (4.0 / 225.0)
+        * (9.0*u0 - 25.0*u1 + 16.0*u2).powi(2);
+
+    let beta1 =
+        (832.0 / 243.0)
+        * (u1 - 2.0*u2 + u3).powi(2)
+        + (4.0 / 9.0)
+        * (u3 - u1).powi(2);
+
+    let beta2 =
+        (832.0 / 675.0)
+        * (2.0*u2 - 5.0*u3 + 3.0*u4).powi(2)
+        + (4.0 / 225.0)
+        * (16.0*u2 - 25.0*u3 + 9.0*u4).powi(2);
+
+    // =====================================================
+    // 3. Positive/negative weight splitting
+    // =====================================================
+
+    let sigma_p = 13.0 / 10.0;
+    let sigma_m = 3.0 / 10.0;
+
+    let gp0 = 7.0 / 520.0;
+    let gp1 = 253.0 / 260.0;
+    let gp2 = 7.0 / 520.0;
+
+    let gm0 = 1.0 / 3.0;
+    let gm1 = 1.0 / 3.0;
+    let gm2 = 1.0 / 3.0;
+
+    // =====================================================
+    // 4. Positive-group nonlinear weights
+    // =====================================================
+
+    let ap0 = gp0 / (constant::WENO_EPS + beta0).powi(2);
+    let ap1 = gp1 / (constant::WENO_EPS + beta1).powi(2);
+    let ap2 = gp2 / (constant::WENO_EPS + beta2).powi(2);
+
+    let ap_sum = ap0 + ap1 + ap2;
+
+    let wp0 = ap0 / ap_sum;
+    let wp1 = ap1 / ap_sum;
+    let wp2 = ap2 / ap_sum;
+
+    // =====================================================
+    // 5. Negative-group nonlinear weights
+    // =====================================================
+
+    let am0 = gm0 / (constant::WENO_EPS + beta0).powi(2);
+    let am1 = gm1 / (constant::WENO_EPS + beta1).powi(2);
+    let am2 = gm2 / (constant::WENO_EPS + beta2).powi(2);
+
+    let am_sum = am0 + am1 + am2;
+
+    let wm0 = am0 / am_sum;
+    let wm1 = am1 / am_sum;
+    let wm2 = am2 / am_sum;
+
+    // =====================================================
+    // 6. Positive and negative WENO integrals
+    // =====================================================
+
+    let i_plus =
+        wp0 * i0
+        + wp1 * i1
+        + wp2 * i2;
+
+    let i_minus =
+        wm0 * i0
+        + wm1 * i1
+        + wm2 * i2;
+
+    // =====================================================
+    // 7. Final WENO integral
+    // =====================================================
+
+    sigma_p * i_plus - sigma_m * i_minus
+}
+
+
+
+
+
+
+
+
 
 #[cfg(test)]
 
@@ -276,4 +465,59 @@ mod test {
     }
 
     
+#[test]
+fn solve_u_quat_bisection_test() {
+
+    // Smooth stencil
+    let u = [
+        0.8,
+        0.9,
+        1.0,
+        1.1,
+        1.2,
+    ];
+
+    // Prescribed exact solution
+    let u_quat_exact = 1.05;
+
+    // Construct conservative constraint
+    let conservative = pr::weno6_integral_half(
+        u,
+        u_quat_exact,
+    );
+
+    // Search interval
+    let left = 1.049;
+    let right = 1.051;
+
+    // Solve
+    let u_quat = pr::solve_u_quat_bisection(
+        u,
+        conservative,
+        left,
+        right,
+    );
+
+    // Check root recovery
+    let tol = 1e-8;
+
+    assert!(
+        (u_quat - u_quat_exact).abs() < tol,
+        "u_quat = {}, expected = {}, error = {}",
+        u_quat,
+        u_quat_exact,
+        (u_quat - u_quat_exact).abs(),
+    );
+
+    // Check conservative constraint
+    let recovered_conservative =
+        pr::weno6_integral_half(u, u_quat);
+
+    assert!(
+        (recovered_conservative - conservative).abs() < tol,
+        "Conservation error = {}",
+        (recovered_conservative - conservative).abs(),
+    );
+}
+
 }
