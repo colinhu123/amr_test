@@ -140,29 +140,48 @@ fn quadratic_quarter(u: [f64;5])
     return -3.0/32.0*u[1] + 15.0/16.0*u[2] + 5.0/32.0*u[3]
 }
 
-fn bisection(residual: fn([f64;5],f64)-> f64, u:[f64;5],conservative: f64,left: f64,right:f64) 
--> f64 {
+fn bisection(
+    residual: fn([f64; 5], f64, f64) -> f64,
+    u: [f64; 5],
+    conservative: f64,
+    mut left: f64,
+    mut right: f64,
+) -> f64 {
 
-    let fa = residual(u,left);
+    let mut fa = residual(u, left, conservative);
+    let mut fb = residual(u, right, conservative);
+
+    // Check whether the initial interval brackets a root
+    if fa * fb > 0.0 {
+        panic!("Bisection: root is not bracketed!");
+    }
 
     for _ in 0..constant::MAX_ITER {
-        let mid = left + 0.5*(right - left);
+
+        let mid = left + 0.5 * (right - left);
+
         if mid == left || mid == right {
-            return mid
-        }
-        let fm = residual(u,mid);
-        if fm.abs() <= constant::TOL || (right-left).abs() <= constant::TOL {
-            return mid
-        }
-        if fa*fm <= 0.0{
-            let right = mid;
-        }
-        else {
-            let left = mid;
+            return mid;
         }
 
+        let fm = residual(u, mid, conservative);
+
+        if fm.abs() <= constant::TOL
+            || (right - left).abs() <= constant::TOL {
+            return mid;
+        }
+
+        if fa * fm <= 0.0 {
+            right = mid;
+            fb = fm;
+        }
+        else {
+            left = mid;
+            fa = fm;
+        }
     }
-    return left + 0.5*(right - left)
+
+    left + 0.5 * (right - left)
 }
 
 pub fn solve_u_quat_bisection(u: [f64;5], conservative: f64, left: f64, right: f64)
@@ -196,3 +215,65 @@ pub fn solve_u_quat_bisection(u: [f64;5], conservative: f64, left: f64, right: f
     }
 }
 
+#[cfg(test)]
+
+mod test {
+
+    use crate::{constant, pr};
+    fn residual(u:[f64;5],u_half: f64, consesrvative: f64) 
+    -> f64{
+        u_half*u_half - consesrvative
+    }
+
+    fn approx_eq(a: f64, b: f64, tol: f64) ->bool {
+        if (a-b).abs() <= tol {
+            true
+        }
+        else {
+            false
+        }
+    }
+
+    fn target_fn(u: f64) -> f64 {
+        u.exp()
+    }
+    #[test]
+    fn bisection_test(){
+        let result_test = pr::bisection(residual,[1.0,2.0,3.0,4.0,5.0],2.0,0.5,2.0);
+        assert!(approx_eq(result_test, 2.0_f64.sqrt(),1e-10));
+    }
+
+    #[test]
+    fn weno5_integral_half_test(){
+        let h = 0.1;
+        let stencil = [target_fn(-2.0*h), 
+            target_fn(-1.0*h),
+            1.0,
+            target_fn(1.0*h),
+            target_fn(2.0*h)];
+        let result = pr::weno5_integral_half(stencil);
+        let std_result = (0.5*h).exp()-1.0;
+        let std_result = std_result/h;
+        println!("{:2}",result);
+        println!("std result {:2}",std_result);
+        assert!(approx_eq(result, std_result,0.001));
+    }
+
+    #[test]
+    fn weno6_integral_half_test() {
+        let h = 0.1;
+        let stencil = [target_fn(-2.0*h), 
+            target_fn(-1.0*h),
+            1.0,
+            target_fn(1.0*h),
+            target_fn(2.0*h)];
+        let result = pr::weno6_integral_half(stencil,target_fn(0.25*h));
+        let std_result = (0.5*h).exp()-1.0;
+        let std_result = std_result/h;
+        println!("{:2}",result);
+        println!("std result {:2}",std_result);
+        assert!(approx_eq(result, std_result,0.001));
+    }
+
+    
+}
