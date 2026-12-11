@@ -1,5 +1,7 @@
-use crate::state;
+use std::f32::NEG_INFINITY;
 
+use crate::state;
+use crate::pr;
 pub struct GridInfo {
     pub x0: f64,
     pub dx: f64,
@@ -60,4 +62,32 @@ impl Field {
             levels,
         }
     }
+
+    pub fn get(&self,l: usize,idx: usize) -> state::State {
+        state::State::new()
+    }
+}
+
+fn stencil2list(stencil: Vec<state::State>) -> Vec<f64> {
+    let length = stencil.len();
+    let mut target = vec![];
+
+    for i in 0..length {
+        target.push(stencil[i].u);
+    }
+    target
+}
+
+
+fn restriction_1d(stencil:[state::State; 6]) -> state::State {
+    let stencil_tmp: [f64; 6] = std::array::from_fn(|i| stencil[i].u);
+    let conservative = pr::weno5_symmetric_integral01(stencil_tmp);
+    let left = stencil_tmp.iter().copied().fold(f64::INFINITY, f64::min);
+    let right = stencil_tmp.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let du = right - left;
+    let left = left - 0.5*du;
+    let right = right + 0.5*du;
+    let known = [stencil_tmp[0], stencil_tmp[1], stencil_tmp[4], stencil_tmp[5]];
+    let value = pr::solve_u_half_bisection(known, conservative, left, right);
+    state::State::from_f64(value)
 }
