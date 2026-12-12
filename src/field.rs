@@ -1,7 +1,9 @@
 use std::f32::NEG_INFINITY;
 
+use crate::pr::CellPosition;
 use crate::state;
 use crate::pr;
+
 pub struct GridInfo {
     pub x0: f64,
     pub dx: f64,
@@ -90,4 +92,228 @@ fn restriction_1d(stencil:[state::State; 6]) -> state::State {
     let known = [stencil_tmp[0], stencil_tmp[1], stencil_tmp[4], stencil_tmp[5]];
     let value = pr::solve_u_half_bisection(known, conservative, left, right);
     state::State::from_f64(value)
+}
+
+fn prolongation_1d(
+    stencil: [state::State; 5],
+    position: pr::CellPosition,
+) -> state::State {
+    let mut tmp: [f64; 5] = std::array::from_fn(|i| stencil[i].u);
+
+    if position == pr::CellPosition::LEFT {
+        tmp.reverse();
+    }
+
+    let conservative = pr::weno5_integral_half(tmp);
+
+    let min_u = tmp.iter().copied().fold(f64::INFINITY, f64::min);
+    let max_u = tmp.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+
+    let du = max_u - min_u;
+
+    let left = min_u - 0.5 * du;
+    let right = max_u + 0.5 * du;
+
+    let value = pr::solve_u_quat_bisection(
+        tmp,
+        conservative,
+        left,
+        right,
+    );
+
+    state::State::from_f64(value)
+}
+
+
+
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EPS: f64 = 1e-10;
+
+    fn assert_close(a: f64, b: f64) {
+        assert!(
+            (a - b).abs() < EPS,
+            "Expected {}, got {}, error = {}",
+            b,
+            a,
+            (a - b).abs()
+        );
+    }
+
+    // ==========================================
+    // Restriction tests
+    // ==========================================
+
+    #[test]
+    fn test_restriction_constant() {
+        let stencil: [state::State; 6] =
+            std::array::from_fn(|_| state::State::from_f64(2.5));
+
+        let result = restriction_1d(stencil);
+
+        assert_close(result.u, 2.5);
+    }
+
+    #[test]
+    fn test_restriction_finite() {
+        let values = [1.0, 1.2, 1.5, 1.8, 2.0, 2.2];
+
+        let stencil: [state::State; 6] =
+            std::array::from_fn(|i| state::State::from_f64(values[i]));
+
+        let result = restriction_1d(stencil);
+
+        assert!(result.u.is_finite());
+    }
+
+    // ==========================================
+    // Prolongation tests
+    // ==========================================
+
+    #[test]
+    fn test_prolongation_constant_left() {
+        let stencil: [state::State; 5] =
+            std::array::from_fn(|_| state::State::from_f64(3.0));
+
+        let result = prolongation_1d(
+            stencil,
+            pr::CellPosition::LEFT,
+        );
+
+        assert_close(result.u, 3.0);
+    }
+
+    #[test]
+    fn test_prolongation_constant_right() {
+        let stencil: [state::State; 5] =
+            std::array::from_fn(|_| state::State::from_f64(3.0));
+
+        let result = prolongation_1d(
+            stencil,
+            pr::CellPosition::RIGHT,
+        );
+
+        assert_close(result.u, 3.0);
+    }
+
+    #[test]
+    fn test_prolongation_finite() {
+        let values = [1.0, 1.2, 1.5, 1.8, 2.0];
+
+        let stencil: [state::State; 5] =
+            std::array::from_fn(|i| state::State::from_f64(values[i]));
+
+        let left = prolongation_1d(
+            stencil,
+            pr::CellPosition::LEFT,
+        );
+
+        let right = prolongation_1d(
+            stencil,
+            pr::CellPosition::RIGHT,
+        );
+
+        assert!(left.u.is_finite());
+        assert!(right.u.is_finite());
+    }
+
+    #[test]
+fn restriction_1d_exp_test() {
+    // U(x) = exp(x)
+
+    // Stencil coordinates:
+    // [-0.75, -0.25, 0.25, 0.75, 1.25, 1.75]
+
+    let x: [f64; 6] = [
+        -0.75,
+        -0.25,
+         0.25,
+         0.75,
+         1.25,
+         1.75,
+    ];
+
+    let stencil: [state::State; 6] =
+        std::array::from_fn(|i| {
+            state::State::from_f64(x[i].exp())
+        });
+
+    let result = restriction_1d(stencil);
+
+    // Exact solution: U(0.5)
+    let exact = 0.5_f64.exp();
+
+    let error = (result.u - exact).abs();
+
+    println!("Restriction result = {:.12}", result.u);
+    println!("Exact value        = {:.12}", exact);
+    println!("Absolute error     = {:.12e}", error);
+
+    assert!(
+        error < 2e-1,
+        "Restriction error too large: {}",
+        error
+    );
+}
+
+#[test]
+fn prolongation_1d_exp_test() {
+
+    // U(x) = exp(x)
+
+    // Original stencil coordinates:
+    // [-2, -1, 0, 1, 2]
+
+    let x: [f64; 5] = [-2.0, -1.0, 0.0, 1.0, 2.0];
+
+    let make_stencil = || -> [state::State; 5] {
+        std::array::from_fn(|i| {
+            state::State::from_f64(x[i].exp())
+        })
+    };
+
+    // RIGHT: reconstruct U(0.25)
+    let right = prolongation_1d(
+        make_stencil(),
+        pr::CellPosition::RIGHT,
+    );
+
+    // LEFT: reconstruct U(-0.25)
+    let left = prolongation_1d(
+        make_stencil(),
+        pr::CellPosition::LEFT,
+    );
+
+    let exact_right = 0.25_f64.exp();
+    let exact_left = (-0.25_f64).exp();
+
+    let error_right = (right.u - exact_right).abs();
+    let error_left = (left.u - exact_left).abs();
+
+    println!("LEFT:");
+    println!("Numerical = {:.12}", left.u);
+    println!("Exact     = {:.12}", exact_left);
+    println!("Error     = {:.12e}", error_left);
+
+    println!("\nRIGHT:");
+    println!("Numerical = {:.12}", right.u);
+    println!("Exact     = {:.12}", exact_right);
+    println!("Error     = {:.12e}", error_right);
+
+    assert!(
+        error_left < 2e-1,
+        "LEFT prolongation error too large: {}",
+        error_left
+    );
+
+    assert!(
+        error_right < 2e-1,
+        "RIGHT prolongation error too large: {}",
+        error_right
+    );
+}
 }
