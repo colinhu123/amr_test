@@ -37,6 +37,10 @@ impl Level {
             state: vec![state::CellSate::EMPTY; nx],
         }
     }
+
+    pub fn len(&self) -> usize {
+        self.value.len()
+    }
 }
 
 pub struct Field {
@@ -66,7 +70,40 @@ impl Field {
     }
 
     pub fn get(&self,l: usize,idx: usize) -> state::State {
-        state::State::new()
+        let level = &self.levels[l];
+
+        let idx = idx % level.len();
+
+        if level.state[idx] == state::CellSate::EMPTY {
+            panic!("trying to fetch value from undefined cell")
+        }
+        else {
+            return level.value[idx]
+        }
+    }
+
+    pub fn prolongation_point(&self, l: usize, idx: usize) 
+    -> state::State {
+        let fine_level = &self.levels[l];
+        let idx = idx % fine_level.len();
+        let center = ((idx as f64) /(self.r as f64)).floor() as usize;
+        let mut position = pr::CellPosition::LEFT;
+        if idx % self.r == 0 {
+            position = pr::CellPosition::LEFT;
+        }
+        else {
+            position = pr::CellPosition::RIGHT;
+        }
+
+        let stencil = [
+            self.get(l-1, center -2),
+            self.get(l-1, center - 1),
+            self.get(l-1, center),
+            self.get(l-1, center + 1),
+            self.get(l-1, center + 2),
+        ];
+
+        prolongation_1d(stencil, position)
     }
 }
 
@@ -123,6 +160,12 @@ fn prolongation_1d(
 
     state::State::from_f64(value)
 }
+
+
+
+
+
+
 
 
 
