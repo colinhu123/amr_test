@@ -1,5 +1,3 @@
-use std::f32::NEG_INFINITY;
-
 use crate::pr::CellPosition;
 use crate::state;
 use crate::pr;
@@ -169,6 +167,45 @@ impl Field {
                 }
             }
         }
+    }
+
+    fn label_covered(&mut self) {
+        for l in 0..(self.levels.len()-1) {
+            let k = l + 1;
+            for idx in 0..self.levels[l].len() {
+                if self.levels[k].state[self.r*idx] == state::CellSate::ACTIVE ||
+                    self.levels[k].state[self.r*idx] == state:: CellSate::COVERED {
+                        self.levels[l].state[idx] = state::CellSate::COVERED
+                    }
+            }
+        }
+    }
+
+    fn  ghost_prolongation(&mut self) {
+        for l in 1..self.levels.len() {
+            let k = self.levels.len() - l;
+            for idx in 0..self.levels[k].len() {
+                if self.levels[k].state[idx] == state::CellSate::GHOST {
+                    self.levels[k].value[idx] = self.prolongation_point(k, idx);
+                }
+            }
+        }
+    }
+
+    fn covered_restriction(&mut self) {
+        for l in 1..self.levels.len() {
+            let k = self.levels.len() - l - 1;
+            for idx in 0..self.levels[k].len() {
+                if self.levels[k].state[idx] == state::CellSate::COVERED {
+                    self.levels[k].value[idx] = self.restriction_point(k, idx);
+                }
+            }
+        }
+    }
+
+    pub fn sync_state(&mut self) {
+        self.ghost_prolongation();
+        self.covered_restriction();
     }
 }
 
@@ -422,6 +459,246 @@ fn prolongation_1d_exp_test() {
         error_right < 2e-1,
         "RIGHT prolongation error too large: {}",
         error_right
+    );
+}
+
+fn make_level(
+    level: usize,
+    nx: usize,
+    dx: f64,
+    value_fn: impl Fn(usize) -> f64,
+    state: state::CellSate,
+) -> Level {
+    let mut result = Level::new(
+        level,
+        GridInfo::new(0.0, dx, nx),
+    );
+
+    for i in 0..nx {
+        result.value[i] = state::State::from_f64(value_fn(i));
+        result.state[i] = state;
+    }
+
+    result
+}
+
+fn make_field() -> Field {
+    let r = 2;
+
+    let coarse = make_level(
+        0,
+        12,
+        1.0,
+        |i| ((i as f64) - 4.0).exp(),
+        state::CellSate::ACTIVE,
+    );
+
+    let fine = make_level(
+        1,
+        24,
+        0.5,
+        |i| ((i as f64) - 8.5).exp(),
+        state::CellSate::ACTIVE,
+    );
+
+    Field {
+        grid_info: GridInfo::new(0.0, 1.0, 12),
+        r,
+        levels: vec![coarse, fine],
+    }
+}
+
+#[test]
+fn test_prolongation_point_exp() {
+    let field = make_field();
+
+    // Fine index 8:
+    // center = 8 / 2 = 4
+    // position = LEFT
+    let left = field.prolongation_point(1, 8);
+
+    // Fine index 9:
+    // center = 9 / 2 = 4
+    // position = RIGHT
+    let right = field.prolongation_point(1, 9);
+
+    let stencil: [state::State; 5] =
+        std::array::from_fn(|i| {
+            field.levels[0].value[i + 2]
+        });
+
+    let expected_left = prolongation_1d(
+        stencil,
+        pr::CellPosition::LEFT,
+    );
+
+    let expected_right = prolongation_1d(
+        stencil,
+        pr::CellPosition::RIGHT,
+    );
+
+    assert_close(left.u, expected_left.u);
+    assert_close(right.u, expected_right.u);
+
+    assert!(left.u.is_finite());
+    assert!(right.u.is_finite());
+}
+
+#[test]
+fn test_restriction_point_exp() {
+    let field = make_field();
+
+    let idx = 4;
+    let center = 2 * idx;
+
+    let result = field.restriction_point(0, idx);
+
+    let stencil: [state::State; 6] =
+        std::array::from_fn(|i| {
+            field.levels[1].value[center + i - 2]
+        });
+
+    let expected = restriction_1d(stencil);
+
+    assert_close(result.u, expected.u);
+
+    assert!(result.u.is_finite());
+}
+
+#[test]
+fn test_label_ghost() {
+    let mut field = make_field();
+
+    // Set level 1 to EMPTY
+    for s in field.levels[1].state.iter_mut() {
+        *s = state::CellSate::EMPTY;
+    }
+
+    // Create two interfaces
+    field.levels[1].state[5] = state::CellSate::ACTIVE;
+    field.levels[1].state[8] = state::CellSate::ACTIVE;
+
+    field.label_ghost();
+
+    let result = &field.levels[1].state;
+
+    // Left interface: EMPTY | ACTIVE
+    assert_eq!(result[2], state::CellSate::GHOST);
+    assert_eq!(result[3], state::CellSate::GHOST);
+    assert_eq!(result[4], state::CellSate::GHOST);
+
+    // Right interface: ACTIVE | EMPTY
+    assert_eq!(result[9], state::CellSate::GHOST);
+    assert_eq!(result[10], state::CellSate::GHOST);
+    assert_eq!(result[11], state::CellSate::GHOST);
+
+    // ACTIVE cells must remain unchanged
+    assert_eq!(result[5], state::CellSate::ACTIVE);
+    assert_eq!(result[8], state::CellSate::ACTIVE);
+
+    // Other EMPTY cells must remain EMPTY
+    assert_eq!(result[0], state::CellSate::EMPTY);
+    assert_eq!(result[1], state::CellSate::EMPTY);
+    assert_eq!(result[6], state::CellSate::EMPTY);
+    assert_eq!(result[7], state::CellSate::EMPTY);
+}
+
+#[test]
+fn test_ghost_prolongation_exp() {
+    let mut field = make_field();
+
+    let idx = 8;
+
+    field.levels[1].state[idx] = state::CellSate::GHOST;
+
+    let expected = field.prolongation_point(1, idx);
+
+    field.ghost_prolongation();
+
+    let result = field.levels[1].value[idx];
+
+    assert_close(result.u, expected.u);
+    assert!(result.u.is_finite());
+
+    // Other cells should not be modified
+    assert_eq!(
+        field.levels[1].state[idx],
+        state::CellSate::GHOST
+    );
+}
+
+#[test]
+fn test_covered_restriction_exp() {
+    let mut field = make_field();
+
+    let idx = 4;
+
+    field.levels[0].state[idx] = state::CellSate::COVERED;
+
+    let expected = field.restriction_point(0, idx);
+
+    field.covered_restriction();
+
+    let result = field.levels[0].value[idx];
+
+    assert_close(result.u, expected.u);
+    assert!(result.u.is_finite());
+
+    assert_eq!(
+        field.levels[0].state[idx],
+        state::CellSate::COVERED
+    );
+}
+
+#[test]
+fn test_sync_state_exp() {
+    let mut field = make_field();
+
+    let ghost_idx = 8;
+    let covered_idx = 4;
+
+    // Set ghost cell
+    field.levels[1].state[ghost_idx] =
+        state::CellSate::GHOST;
+
+    // Set covered cell
+    field.levels[0].state[covered_idx] =
+        state::CellSate::COVERED;
+
+    // Manually execute the two stages
+    let mut expected = make_field();
+
+    expected.levels[1].state[ghost_idx] =
+        state::CellSate::GHOST;
+
+    expected.levels[0].state[covered_idx] =
+        state::CellSate::COVERED;
+
+    // Stage 1: Ghost prolongation
+    expected.ghost_prolongation();
+
+    let expected_ghost =
+        expected.levels[1].value[ghost_idx];
+
+    // Stage 2: Covered restriction
+    expected.covered_restriction();
+
+    let expected_covered =
+        expected.levels[0].value[covered_idx];
+
+    // Execute sync_state
+    field.sync_state();
+
+    // Check ghost
+    assert_close(
+        field.levels[1].value[ghost_idx].u,
+        expected_ghost.u,
+    );
+
+    // Check covered
+    assert_close(
+        field.levels[0].value[covered_idx].u,
+        expected_covered.u,
     );
 }
 }

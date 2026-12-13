@@ -22,7 +22,7 @@ impl State {
         }
     }
 }
-#[derive(PartialEq,Clone,Copy,Eq)]
+#[derive(PartialEq,Clone,Copy,Debug)]
 pub enum CellSate {
     ACTIVE,
     COVERED,
