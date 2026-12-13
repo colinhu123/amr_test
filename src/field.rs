@@ -59,7 +59,7 @@ impl Field {
             let local_nx = nx*((r as f64).powi(i as i32) as usize);
             let local_dx = dx/((r as f64).powi(i as i32) as f64);
             let local_grid_info = GridInfo::new(x0,local_dx,local_nx);
-            levels[i] = Level::new(i, local_grid_info)
+            levels.push(Level::new(i, local_grid_info));
         }
 
         Self {
@@ -104,6 +104,71 @@ impl Field {
         ];
 
         prolongation_1d(stencil, position)
+    }
+
+    pub fn restriction_point(&self, l: usize, idx: usize)
+    -> state::State {
+        let coarse_level = &self.levels[l];
+        let idx = idx % coarse_level.len();
+        let center = self.r * idx;
+        let stencil = [
+            self.get(l+1, center - 2),
+            self.get(l+1, center - 1),
+            self.get(l+1, center),
+            self.get(l+1, center + 1),
+            self.get(l+1, center + 2),
+            self.get(l+1, center + 3),
+        ];
+        return restriction_1d(stencil)
+    }
+
+    fn label_ghost(&mut self) {
+        // Start from level 1, excluding the coarsest level
+        for l in 1..self.levels.len() {
+
+        // Clone original topology
+            let original_state = self.levels[l].state.clone();
+            let n = original_state.len();
+
+            if n == 0 {
+                continue;
+            }
+
+        // Record ghost indices
+            let mut ghost_mask = vec![false; n];
+
+            for i in 0..n {
+
+                let j = (i + 1) % n;
+
+            // Left boundary: EMPTY | ACTIVE
+                if original_state[i] == state::CellSate::EMPTY
+                    && original_state[j] == state::CellSate::ACTIVE
+                {
+                    ghost_mask[(i + n - (2 % n)) % n] = true;
+                    ghost_mask[(i + n - (1 % n)) % n] = true;
+                    ghost_mask[i] = true;
+                }
+
+            // Right boundary: ACTIVE | EMPTY
+                else if original_state[i] == state::CellSate::ACTIVE
+                    && original_state[j] == state::CellSate::EMPTY
+                {
+                    ghost_mask[(i + 1) % n] = true;
+                    ghost_mask[(i + 2) % n] = true;
+                    ghost_mask[(i + 3) % n] = true;
+                }
+            }
+
+        // Only EMPTY cells can become GHOST
+            for idx in 0..n {
+                if ghost_mask[idx]
+                    && original_state[idx] == state::CellSate::EMPTY
+                {
+                    self.levels[l].state[idx] = state::CellSate::GHOST;
+                }
+            }
+        }
     }
 }
 
