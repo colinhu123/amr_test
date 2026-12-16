@@ -1,6 +1,6 @@
 use crate::constant;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy,Debug)]
 pub struct State {
     pub u: f64,
 }

@@ -67,10 +67,10 @@ impl Field {
         }
     }
 
-    pub fn get(&self,l: usize,idx: usize) -> state::State {
+    pub fn get(&self,l: usize,idx: isize) -> state::State {
         let level = &self.levels[l];
 
-        let idx = idx % level.len();
+        let idx = idx.rem_euclid(level.len() as isize) as usize;
 
         if level.state[idx] == state::CellSate::EMPTY {
             panic!("trying to fetch value from undefined cell")
@@ -84,7 +84,7 @@ impl Field {
     -> state::State {
         let fine_level = &self.levels[l];
         let idx = idx % fine_level.len();
-        let center = ((idx as f64) /(self.r as f64)).floor() as usize;
+        let center = ((idx as f64) /(self.r as f64)).floor() as isize;
         let mut position = pr::CellPosition::LEFT;
         if idx % self.r == 0 {
             position = pr::CellPosition::LEFT;
@@ -108,7 +108,7 @@ impl Field {
     -> state::State {
         let coarse_level = &self.levels[l];
         let idx = idx % coarse_level.len();
-        let center = self.r * idx;
+        let center = (self.r * idx) as isize;
         let stencil = [
             self.get(l+1, center - 2),
             self.get(l+1, center - 1),
@@ -207,6 +207,243 @@ impl Field {
         self.ghost_prolongation();
         self.covered_restriction();
     }
+
+   pub fn debug_plot(&self, filename: &str) -> std::io::Result<()> {
+    use std::fmt::Write as FmtWrite;
+
+    let width = 1400.0;
+    let margin_left = 120.0;
+    let margin_right = 30.0;
+    let margin_top = 40.0;
+    let row_height = 90.0;
+    let cell_height = 42.0;
+
+    let plot_width = width - margin_left - margin_right;
+
+    let height = margin_top
+        + row_height * self.levels.len() as f64
+        + 40.0;
+
+    let x0 = self.grid_info.x0;
+
+    let domain_length =
+        self.grid_info.dx * self.grid_info.nx as f64;
+
+    if domain_length <= 0.0 || !domain_length.is_finite() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Invalid grid domain",
+        ));
+    }
+
+    let mut svg = String::new();
+
+    // SVG header
+    write!(
+        svg,
+        r##"<svg xmlns="http://www.w3.org/2000/svg"
+        width="{width}" height="{height}"
+        viewBox="0 0 {width} {height}">"##
+    ).unwrap();
+
+    // Background
+    svg.push_str(
+        r##"<rect width="100%" height="100%" fill="#ffffff"/>"##
+    );
+
+    // Title
+    write!(
+        svg,
+        r##"<text x="20" y="25" font-size="18"
+        font-weight="bold" fill="#222">
+        AMR Grid Debug View
+        </text>"##
+    ).unwrap();
+
+    // ==========================================
+    // Draw each AMR level
+    // ==========================================
+
+    for (l, level) in self.levels.iter().enumerate() {
+
+        let y = margin_top + l as f64 * row_height;
+
+        // Level label
+        write!(
+            svg,
+            r##"<text x="15" y="{}"
+            font-size="15" font-weight="bold"
+            fill="#222">Level {}</text>"##,
+            y + 25.0,
+            l
+        ).unwrap();
+
+        // Grid information
+        write!(
+            svg,
+            r##"<text x="15" y="{}"
+            font-size="10" fill="#666">
+            dx={:.4}, nx={}
+            </text>"##,
+            y + 42.0,
+            level.grid_info.dx,
+            level.len()
+        ).unwrap();
+
+        // ==========================================
+        // Draw each cell
+        // ==========================================
+
+        for idx in 0..level.len() {
+
+            let cell = &level.value[idx];
+            let cell_state = &level.state[idx];
+
+            // Cell physical coordinates
+            let cell_x = level.grid_info.x0
+                + idx as f64 * level.grid_info.dx;
+
+            let px = margin_left
+                + (cell_x - x0) / domain_length * plot_width;
+
+            let cell_width =
+                level.grid_info.dx / domain_length * plot_width;
+
+            let py = y + 5.0;
+
+            // State-dependent color
+            let (label, color) = match cell_state {
+
+                state::CellSate::ACTIVE =>
+                    ("A", "#BBE7CB"),
+
+                state::CellSate::EMPTY =>
+                    ("E", "#E5E7EB"),
+
+                state::CellSate::GHOST =>
+                    ("G", "#B9D9F5"),
+
+                state::CellSate::COVERED =>
+                    ("C", "#F8D99B"),
+            };
+
+            // Cell rectangle and hover information
+            write!(
+                svg,
+                r##"<g>
+                <title>
+                Level: {}
+                Index: {}
+                State: {}
+                Value: {:.12e}
+                </title>
+                <rect x="{:.3}" y="{:.3}"
+                width="{:.3}" height="{:.3}"
+                fill="{}" stroke="#555"
+                stroke-width="0.7"/>
+                </g>"##,
+                l,
+                idx,
+                label,
+                cell.u,
+                px,
+                py,
+                cell_width,
+                cell_height,
+                color
+            ).unwrap();
+
+            // Display state and value
+            // when enough space is available
+            if cell_width >= 55.0 {
+
+                write!(
+                    svg,
+                    r##"<text x="{:.3}" y="{:.3}"
+                    font-size="11"
+                    font-weight="bold"
+                    text-anchor="middle"
+                    pointer-events="none"
+                    fill="#222">{}</text>
+
+                    <text x="{:.3}" y="{:.3}"
+                    font-size="9"
+                    text-anchor="middle"
+                    pointer-events="none"
+                    fill="#333">{:.3e}</text>"##,
+                    px + cell_width / 2.0,
+                    py + 15.0,
+                    label,
+                    px + cell_width / 2.0,
+                    py + 31.0,
+                    cell.u
+                ).unwrap();
+
+            } else if cell_width >= 18.0 {
+
+                // Only display state for smaller cells
+                write!(
+                    svg,
+                    r##"<text x="{:.3}" y="{:.3}"
+                    font-size="10"
+                    font-weight="bold"
+                    text-anchor="middle"
+                    pointer-events="none"
+                    fill="#222">{}</text>"##,
+                    px + cell_width / 2.0,
+                    py + 26.0,
+                    label
+                ).unwrap();
+            }
+        }
+    }
+
+    // ==========================================
+    // Draw legend
+    // ==========================================
+
+    let legend_y = height - 20.0;
+
+    let legend = [
+        ("ACTIVE",  "#BBE7CB"),
+        ("EMPTY",   "#E5E7EB"),
+        ("GHOST",   "#B9D9F5"),
+        ("COVERED", "#F8D99B"),
+    ];
+
+    for (i, (name, color)) in legend.iter().enumerate() {
+
+        let x = margin_left + i as f64 * 130.0;
+
+        write!(
+            svg,
+            r##"<rect x="{}" y="{}"
+            width="12" height="12"
+            fill="{}" stroke="#555"/>
+
+            <text x="{}" y="{}"
+            font-size="11" fill="#222">{}</text>"##,
+            x,
+            legend_y - 10.0,
+            color,
+            x + 17.0,
+            legend_y,
+            name
+        ).unwrap();
+    }
+
+    // Close SVG
+    svg.push_str("</svg>");
+
+    // Write SVG to file
+    std::fs::write(filename, svg)
+}
+
+pub fn label_state(&mut self) {
+    self.label_covered();
+    self.label_ghost();
+}
+
 }
 
 fn stencil2list(stencil: Vec<state::State>) -> Vec<f64> {
@@ -262,6 +499,13 @@ fn prolongation_1d(
 
     state::State::from_f64(value)
 }
+
+
+
+
+
+
+
 
 
 
