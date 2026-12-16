@@ -1,6 +1,6 @@
 use crate::constant;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy,Debug)]
 pub struct State {
     pub u: f64,
 }
@@ -15,8 +15,14 @@ impl State {
             u: 0.0,
         }
     }
+
+    pub fn from_f64(value: f64) -> Self {
+        Self {
+            u: value,
+        }
+    }
 }
-#[derive(PartialEq,Clone,Copy,Eq)]
+#[derive(PartialEq,Clone,Copy,Debug)]
 pub enum CellSate {
     ACTIVE,
     COVERED,

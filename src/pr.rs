@@ -4,7 +4,8 @@ This file aims to store pre-computed coefficient for WENO-integral constraint pr
 
 use crate::constant::{self, N_SCAN};
 
-enum CellPosition {
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub enum CellPosition {
     LEFT,
     RIGHT,
 }
