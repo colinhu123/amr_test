@@ -22,6 +22,23 @@ impl State {
         }
     }
 }
+#[derive(Clone,Copy,Debug)]
+pub struct Flux {
+    pub flux: f64,
+}
+
+impl Flux {
+    pub fn compute(state:State) -> Self {
+        Self {
+            flux: constant::A * state.u
+        }
+    }
+
+    pub fn diff(&self, flux1: Self) -> f64 {
+        self.flux - flux1.flux
+    }
+}
+
 #[derive(PartialEq,Clone,Copy,Debug)]
 pub enum CellSate {
     ACTIVE,

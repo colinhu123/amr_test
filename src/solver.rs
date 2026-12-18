@@ -11,6 +11,18 @@ pub struct Solver {
     dt_store: f64,
 }
 
+struct FluxLevel {
+    flux: Vec<state::Flux>
+}
+
+impl FluxLevel {
+    pub fn new(length: usize) -> Self {
+        Self {
+            flux: vec![state::Flux::compute(state::State::new()); length],
+        }
+    }
+}
+
 impl Solver {
     pub fn new(field: field::Field, t0: f64, tf: f64, dt_store: f64, cfl: f64) -> Self {
         Self {
@@ -28,4 +40,18 @@ impl Solver {
         dt
 
     }
+
+    fn flux_calc(&mut self, l: usize) 
+    -> FluxLevel {
+
+        let leng = self.field.levels[l].len();
+        for i in 0..leng {
+            if self.field.levels[l].state[i] == state::CellSate::ACTIVE ||
+                self.field.levels[l].state[i] == state::CellSate::COVERED {
+                    
+                }
+        }
+        FluxLevel::new(100)
+    }
+
 }
