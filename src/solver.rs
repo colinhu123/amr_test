@@ -21,6 +21,21 @@ impl FluxLevel {
             flux: vec![state::Flux::compute(state::State::new()); length],
         }
     }
+
+    pub fn new_from_vec(target: Vec<state::Flux>) -> Self {
+        Self {
+            flux: target,
+        }
+    }
+
+    pub fn div(&self,dx:f64) -> Vec<state::State> {
+        let mut div_target = vec![];
+        for i in 0..(self.flux.len()-1) {
+            div_target.push(state::State::from_f64((self.flux[i+1].diff(self.flux[i]))/dx));
+        }
+
+        div_target
+    }
 }
 
 impl Solver {
@@ -41,17 +56,32 @@ impl Solver {
 
     }
 
-    fn flux_calc(&mut self, l: usize) 
+    fn flux_calc(&self, l: usize) 
     -> FluxLevel {
 
         let leng = self.field.levels[l].len();
+        let mut flux = vec![];
         for i in 0..leng {
+            let indicator_left = self.field.levels[l].state[i] == state::CellSate::GHOST && 
+                self.field.levels[l].state[i+1] == state::CellSate::ACTIVE;
+            let indicator_right = self.field.levels[l].state[i+1] == state::CellSate::GHOST && 
+                self.field.levels[l].state[i] == state::CellSate::ACTIVE;
+            
             if self.field.levels[l].state[i] == state::CellSate::ACTIVE ||
-                self.field.levels[l].state[i] == state::CellSate::COVERED {
-                    
+                self.field.levels[l].state[i] == state::CellSate::COVERED || 
+                indicator_left || 
+                indicator_right {
+                    flux.push(self.field.flux_reconstruction(l, i as isize));
                 }
         }
-        FluxLevel::new(100)
+        FluxLevel::new_from_vec(flux)
+    }
+
+    fn rhs(&self, l: usize) {
+        let flux_list = self.flux_calc(l);
+        let dx = self.field.levels[l].grid_info.dx;
+
+        flux_list.div(dx);
     }
 
 }

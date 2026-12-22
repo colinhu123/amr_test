@@ -1,4 +1,6 @@
+use crate::constant;
 use crate::pr::CellPosition;
+use crate::reconstruction;
 use crate::state;
 use crate::pr;
 
@@ -77,6 +79,19 @@ impl Field {
         }
         else {
             return level.value[idx]
+        }
+    }
+
+    pub fn get_state(&self, l: usize, idx: isize) -> state::CellSate {
+        let level = &self.levels[l];
+
+        let idx = idx.rem_euclid(level.len() as isize) as usize;
+
+        if level.state[idx] == state::CellSate::EMPTY {
+            panic!("trying to fetch value from undefined cell")
+        }
+        else {
+            return level.state[idx]
         }
     }
 
@@ -206,6 +221,30 @@ impl Field {
     pub fn sync_state(&mut self) {
         self.ghost_prolongation();
         self.covered_restriction();
+    }
+    /*
+    the face indicates the right face of the given index of cell
+     */
+    pub fn flux_reconstruction(&self, l: usize, idx: isize) 
+    -> state::Flux {
+        let state = self.get_state(l, idx);
+        if state == state::CellSate::ACTIVE || state == state::CellSate::COVERED {
+            let stencil = reconstruction::Stencil6::new(
+                [self.get(l,idx-2),
+                        self.get(l,idx-1),
+                        self.get(l,idx),
+                        self.get(l,idx+1),
+                        self.get(l,idx+2),
+                        self.get(l,idx+3)]
+            );
+
+            let u = stencil.reconstruction(constant::A);
+            return state::Flux::new_from_f64(u)
+        }
+        else {
+            return state::Flux::zero()
+        }
+        
     }
 
    pub fn debug_plot(&self, filename: &str) -> std::io::Result<()> {

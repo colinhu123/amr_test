@@ -37,6 +37,30 @@ impl Flux {
     pub fn diff(&self, flux1: Self) -> f64 {
         self.flux - flux1.flux
     }
+
+    pub fn zero() -> Self {
+        Self {
+            flux: 0.0
+        }
+    }
+
+    pub fn new_from_f64(u: f64) -> Self {
+        Self {
+            flux: u,
+        }
+    }
+
+    pub fn div(&self, u: f64) -> Self {
+        Self {
+            flux: self.flux/u
+        }
+    }
+
+    pub fn flux2state(&self) -> State {
+        State {
+            u: self.flux
+        }
+    }
 }
 
 #[derive(PartialEq,Clone,Copy,Debug)]

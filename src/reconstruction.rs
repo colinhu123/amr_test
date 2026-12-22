@@ -116,3 +116,4 @@ pub fn weno5(stencil: &[f64; 5]) -> f64 {
 
     w0 * p0 + w1 * p1 + w2 * p2
 }
+
