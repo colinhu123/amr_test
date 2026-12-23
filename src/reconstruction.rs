@@ -1,6 +1,3 @@
-
-
-
 use crate::{constant, state::State};
 
 #[derive(Clone, Copy, Debug)]
@@ -27,27 +24,13 @@ impl Stencil6 {
         let u = self.stencil2arr();
 
         if a > 0.0 {
-            let stencil = [
-                u[0],
-                u[1],
-                u[2],
-                u[3],
-                u[4],
-            ];
+            let stencil = [u[0], u[1], u[2], u[3], u[4]];
 
             a * weno5(&stencil)
-
         } else if a < 0.0 {
-            let stencil = [
-                u[5],
-                u[4],
-                u[3],
-                u[2],
-                u[1],
-            ];
+            let stencil = [u[5], u[4], u[3], u[2], u[1]];
 
             a * weno5(&stencil)
-
         } else {
             0.0
         }
@@ -68,16 +51,12 @@ pub fn weno5(stencil: &[f64; 5]) -> f64 {
 
     // Smoothness indicators
     let beta0 =
-        (13.0 / 12.0) * (u0 - 2.0 * u1 + u2).powi(2)
-        + 0.25 * (u0 - 4.0 * u1 + 3.0 * u2).powi(2);
+        (13.0 / 12.0) * (u0 - 2.0 * u1 + u2).powi(2) + 0.25 * (u0 - 4.0 * u1 + 3.0 * u2).powi(2);
 
-    let beta1 =
-        (13.0 / 12.0) * (u1 - 2.0 * u2 + u3).powi(2)
-        + 0.25 * (u1 - u3).powi(2);
+    let beta1 = (13.0 / 12.0) * (u1 - 2.0 * u2 + u3).powi(2) + 0.25 * (u1 - u3).powi(2);
 
     let beta2 =
-        (13.0 / 12.0) * (u2 - 2.0 * u3 + u4).powi(2)
-        + 0.25 * (3.0 * u2 - 4.0 * u3 + u4).powi(2);
+        (13.0 / 12.0) * (u2 - 2.0 * u3 + u4).powi(2) + 0.25 * (3.0 * u2 - 4.0 * u3 + u4).powi(2);
 
     // Optimal linear weights
     let d0 = 0.1;
@@ -99,21 +78,11 @@ pub fn weno5(stencil: &[f64; 5]) -> f64 {
     let w2 = a2 / sum;
 
     // Candidate numerical fluxes
-    let p0 =
-        u0 / 3.0
-        - 7.0 / 6.0 * u1
-        + 11.0 / 6.0 * u2;
+    let p0 = u0 / 3.0 - 7.0 / 6.0 * u1 + 11.0 / 6.0 * u2;
 
-    let p1 =
-        -u1 / 6.0
-        + 5.0 / 6.0 * u2
-        + u3 / 3.0;
+    let p1 = -u1 / 6.0 + 5.0 / 6.0 * u2 + u3 / 3.0;
 
-    let p2 =
-        u2 / 3.0
-        + 5.0 / 6.0 * u3
-        - u4 / 6.0;
+    let p2 = u2 / 3.0 + 5.0 / 6.0 * u3 - u4 / 6.0;
 
     w0 * p0 + w1 * p1 + w2 * p2
 }
-

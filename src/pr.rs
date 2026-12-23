@@ -10,11 +10,9 @@ pub enum CellPosition {
     RIGHT,
 }
 
-
 ///input stencil is at x = -2, -1, 0, 1, 2
 ///output is the high-order integral approx in range from 0 to 0.5
-pub fn weno5_integral_half(u:[f64;5]) 
--> f64 {
+pub fn weno5_integral_half(u: [f64; 5]) -> f64 {
     let um2 = u[0];
     let um1 = u[1];
     let u0 = u[2];
@@ -25,13 +23,15 @@ pub fn weno5_integral_half(u:[f64;5])
     let q1 = (-um1 + 11.0 * u0 + 2.0 * up1) / 24.0;
     let q2 = (8.0 * u0 + 5.0 * up1 - up2) / 24.0;
 
-    let beta0 = (13.0 / 12.0) * (um2 - 2.0 * um1 + u0).powi(2) + 0.25 * (um2 - 4.0 * um1 + 3.0 * u0).powi(2);
+    let beta0 = (13.0 / 12.0) * (um2 - 2.0 * um1 + u0).powi(2)
+        + 0.25 * (um2 - 4.0 * um1 + 3.0 * u0).powi(2);
     let beta1 = (13.0 / 12.0) * (um1 - 2.0 * u0 + up1).powi(2) + 0.25 * (um1 - up1).powi(2);
-    let beta2 = (13.0 / 12.0) * (u0 - 2.0 * up1 + up2).powi(2) + 0.25 * (3.0 * u0 - 4.0 * up1 + up2).powi(2);
+    let beta2 = (13.0 / 12.0) * (u0 - 2.0 * up1 + up2).powi(2)
+        + 0.25 * (3.0 * u0 - 4.0 * up1 + up2).powi(2);
 
     let d0 = 11.0 / 120.0;
-    let d1 = 157.0/240.0;
-    let d2 = 61.0/240.0;
+    let d1 = 157.0 / 240.0;
+    let d2 = 61.0 / 240.0;
 
     let a0 = d0 / (constant::WENO_EPS + beta0).powi(2);
     let a1 = d1 / (constant::WENO_EPS + beta1).powi(2);
@@ -39,16 +39,14 @@ pub fn weno5_integral_half(u:[f64;5])
 
     let a_sum = a0 + a1 + a2;
 
-    let w0 = a0/a_sum;
-    let w1 = a1/a_sum;
-    let w2 = a2/a_sum;
+    let w0 = a0 / a_sum;
+    let w1 = a1 / a_sum;
+    let w2 = a2 / a_sum;
 
-    return w0*q0 + w1*q1 + w2*q2
-
+    return w0 * q0 + w1 * q1 + w2 * q2;
 }
 
-pub fn weno6_integral_half(u: [f64;5],u_quat: f64)
--> f64 {
+pub fn weno6_integral_half(u: [f64; 5], u_quat: f64) -> f64 {
     let um2 = u[0];
     let um1 = u[1];
     let u0 = u[2];
@@ -61,41 +59,26 @@ pub fn weno6_integral_half(u: [f64;5],u_quat: f64)
     let q2 = (1.0 / 24.0) * u0 + (4.0 / 9.0) * uq + (1.0 / 72.0) * up1;
     let q3 = (32.0 / 63.0) * uq - (1.0 / 72.0) * up1 + (1.0 / 168.0) * up2;
 
-    let beta0 = (
-        19.0 * um2.powi(2)
-        - 94.0 * um2 * um1
-        + 56.0 * um2 * u0
-        + 124.0 * um1.powi(2)
+    let beta0 = (19.0 * um2.powi(2) - 94.0 * um2 * um1 + 56.0 * um2 * u0 + 124.0 * um1.powi(2)
         - 154.0 * um1 * u0
-        + 49.0 * u0.powi(2)
-    ) / 24.0;
+        + 49.0 * u0.powi(2))
+        / 24.0;
 
-    let beta1 = (
-        199.0 * um1.powi(2)
-        - 2110.0 * um1 * u0
-        + 1712.0 * um1 * uq
-        + 6775.0 * u0.powi(2)
+    let beta1 = (199.0 * um1.powi(2) - 2110.0 * um1 * u0 + 1712.0 * um1 * uq + 6775.0 * u0.powi(2)
         - 11440.0 * u0 * uq
-        + 4864.0 * uq.powi(2)
-    ) / 150.0;
+        + 4864.0 * uq.powi(2))
+        / 150.0;
 
-    let beta2 = (
-        2007.0 * u0.powi(2)
-        - 5136.0 * u0 * uq
-        + 1122.0 * u0 * up1
-        + 3328.0 * uq.powi(2)
+    let beta2 = (2007.0 * u0.powi(2) - 5136.0 * u0 * uq + 1122.0 * u0 * up1 + 3328.0 * uq.powi(2)
         - 1520.0 * uq * up1
-        + 199.0 * up1.powi(2)
-    ) / 54.0;
+        + 199.0 * up1.powi(2))
+        / 54.0;
 
-    let beta3 = (
-        7936.0 * uq.powi(2)
-        - 22736.0 * uq * up1
-        + 6864.0 * uq * up2
-        + 16807.0 * up1.powi(2)
-        - 10878.0 * up1 * up2
-        + 2007.0 * up2.powi(2)
-    ) / 2646.0;
+    let beta3 =
+        (7936.0 * uq.powi(2) - 22736.0 * uq * up1 + 6864.0 * uq * up2 + 16807.0 * up1.powi(2)
+            - 10878.0 * up1 * up2
+            + 2007.0 * up2.powi(2))
+            / 2646.0;
 
     let sigma_p = 1297.0 / 576.0;
     let sigma_m = 721.0 / 576.0;
@@ -136,12 +119,11 @@ pub fn weno6_integral_half(u: [f64;5],u_quat: f64)
     let r_plus = wp0 * q0 + wp1 * q1 + wp2 * q2 + wp3 * q3;
     let r_minus = wm0 * q0 + wm1 * q1 + wm2 * q2 + wm3 * q3;
 
-    return sigma_p * r_plus - sigma_m * r_minus
+    return sigma_p * r_plus - sigma_m * r_minus;
 }
 
-fn quadratic_quarter(u: [f64;5])
--> f64 {
-    return -3.0/32.0*u[1] + 15.0/16.0*u[2] + 5.0/32.0*u[3]
+fn quadratic_quarter(u: [f64; 5]) -> f64 {
+    return -3.0 / 32.0 * u[1] + 15.0 / 16.0 * u[2] + 5.0 / 32.0 * u[3];
 }
 
 fn bisection(
@@ -151,7 +133,6 @@ fn bisection(
     mut left: f64,
     mut right: f64,
 ) -> f64 {
-
     let mut fa = residual(u, left, conservative);
     let mut fb = residual(u, right, conservative);
 
@@ -161,7 +142,6 @@ fn bisection(
     }
 
     for _ in 0..constant::MAX_ITER {
-
         let mid = left + 0.5 * (right - left);
 
         if mid == left || mid == right {
@@ -170,16 +150,14 @@ fn bisection(
 
         let fm = residual(u, mid, conservative);
 
-        if fm.abs() <= constant::TOL
-            || (right - left).abs() <= constant::TOL {
+        if fm.abs() <= constant::TOL || (right - left).abs() <= constant::TOL {
             return mid;
         }
 
         if fa * fm <= 0.0 {
             right = mid;
             fb = fm;
-        }
-        else {
+        } else {
             left = mid;
             fa = fm;
         }
@@ -188,17 +166,11 @@ fn bisection(
     left + 0.5 * (right - left)
 }
 
-fn residual(u: [f64;5],u_quat: f64, conservative: f64) -> f64 {
+fn residual(u: [f64; 5], u_quat: f64, conservative: f64) -> f64 {
     weno6_integral_half(u, u_quat) - conservative
 }
 
-pub fn solve_u_quat_bisection(
-    u: [f64; 5],
-    conservative: f64,
-    left: f64,
-    right: f64,
-) -> f64 {
-
+pub fn solve_u_quat_bisection(u: [f64; 5], conservative: f64, left: f64, right: f64) -> f64 {
     let baseline = quadratic_quarter(u);
 
     // Constant interval
@@ -228,9 +200,7 @@ pub fn solve_u_quat_bisection(
     let mut fa = fa0;
 
     for j in 1..=N_SCAN {
-
-        let xb = left
-            + (right - left) * (j as f64) / (N_SCAN as f64);
+        let xb = left + (right - left) * (j as f64) / (N_SCAN as f64);
 
         let fb = residual(u, xb, conservative);
 
@@ -238,18 +208,9 @@ pub fn solve_u_quat_bisection(
         if fb.abs() <= constant::TOL {
             roots.push(xb);
         }
-
         // Sign change: root is bracketed
-        else if (fa < 0.0 && fb > 0.0)
-             || (fa > 0.0 && fb < 0.0) {
-
-            let root = bisection(
-                residual,
-                u,
-                conservative,
-                xa,
-                xb,
-            );
+        else if (fa < 0.0 && fb > 0.0) || (fa > 0.0 && fb < 0.0) {
+            let root = bisection(residual, u, conservative, xa, xb);
 
             roots.push(root);
         }
@@ -267,25 +228,17 @@ pub fn solve_u_quat_bisection(
     // Select root closest to low-order predictor
     roots
         .into_iter()
-        .min_by(|a, b| {
-            (a - baseline).abs().total_cmp(
-                &(b - baseline).abs()
-            )
-        })
+        .min_by(|a, b| (a - baseline).abs().total_cmp(&(b - baseline).abs()))
         .unwrap()
 }
 
 /// weno approx of integral from 0 to 1
-/// 
+///
 /// u is the list of value at x = -0.75, -0.25, 1.25, 1.75
-/// 
+///
 /// u_half is the value at x = 0.5
 
-fn weno5_integral_01(
-    u: [f64; 4],
-    u_half: f64,
-) -> f64 {
-
+fn weno5_integral_01(u: [f64; 4], u_half: f64) -> f64 {
     let u0 = u[0];
     let u1 = u[1];
     let u3 = u[2];
@@ -296,42 +249,23 @@ fn weno5_integral_01(
     // 1. Candidate integrals
     // =====================================================
 
-    let i0 =
-        (2.0 / 15.0) * u0
-        - (2.0 / 9.0) * u1
-        + (49.0 / 45.0) * u2;
+    let i0 = (2.0 / 15.0) * u0 - (2.0 / 9.0) * u1 + (49.0 / 45.0) * u2;
 
-    let i1 =
-        (2.0 / 27.0) * u1
-        + (23.0 / 27.0) * u2
-        + (2.0 / 27.0) * u3;
+    let i1 = (2.0 / 27.0) * u1 + (23.0 / 27.0) * u2 + (2.0 / 27.0) * u3;
 
-    let i2 =
-        (49.0 / 45.0) * u2
-        - (2.0 / 9.0) * u3
-        + (2.0 / 15.0) * u4;
+    let i2 = (49.0 / 45.0) * u2 - (2.0 / 9.0) * u3 + (2.0 / 15.0) * u4;
 
     // =====================================================
     // 2. Smoothness indicators
     // =====================================================
 
-    let beta0 =
-        (832.0 / 675.0)
-        * (3.0*u0 - 5.0*u1 + 2.0*u2).powi(2)
-        + (4.0 / 225.0)
-        * (9.0*u0 - 25.0*u1 + 16.0*u2).powi(2);
+    let beta0 = (832.0 / 675.0) * (3.0 * u0 - 5.0 * u1 + 2.0 * u2).powi(2)
+        + (4.0 / 225.0) * (9.0 * u0 - 25.0 * u1 + 16.0 * u2).powi(2);
 
-    let beta1 =
-        (832.0 / 243.0)
-        * (u1 - 2.0*u2 + u3).powi(2)
-        + (4.0 / 9.0)
-        * (u3 - u1).powi(2);
+    let beta1 = (832.0 / 243.0) * (u1 - 2.0 * u2 + u3).powi(2) + (4.0 / 9.0) * (u3 - u1).powi(2);
 
-    let beta2 =
-        (832.0 / 675.0)
-        * (2.0*u2 - 5.0*u3 + 3.0*u4).powi(2)
-        + (4.0 / 225.0)
-        * (16.0*u2 - 25.0*u3 + 9.0*u4).powi(2);
+    let beta2 = (832.0 / 675.0) * (2.0 * u2 - 5.0 * u3 + 3.0 * u4).powi(2)
+        + (4.0 / 225.0) * (16.0 * u2 - 25.0 * u3 + 9.0 * u4).powi(2);
 
     // =====================================================
     // 3. Positive/negative weight splitting
@@ -380,15 +314,9 @@ fn weno5_integral_01(
     // 6. Positive and negative WENO integrals
     // =====================================================
 
-    let i_plus =
-        wp0 * i0
-        + wp1 * i1
-        + wp2 * i2;
+    let i_plus = wp0 * i0 + wp1 * i1 + wp2 * i2;
 
-    let i_minus =
-        wm0 * i0
-        + wm1 * i1
-        + wm2 * i2;
+    let i_minus = wm0 * i0 + wm1 * i1 + wm2 * i2;
 
     // =====================================================
     // 7. Final WENO integral
@@ -398,7 +326,6 @@ fn weno5_integral_01(
 }
 
 pub fn weno5_left_integral01(u: [f64; 5]) -> f64 {
-
     let u0 = u[0];
     let u1 = u[1];
     let u2 = u[2];
@@ -409,42 +336,22 @@ pub fn weno5_left_integral01(u: [f64; 5]) -> f64 {
     // 1. Candidate integrals
     // =====================================================
 
-    let i0 =
-        (13.0 / 24.0) * u0
-        - (19.0 / 12.0) * u1
-        + (49.0 / 24.0) * u2;
+    let i0 = (13.0 / 24.0) * u0 - (19.0 / 12.0) * u1 + (49.0 / 24.0) * u2;
 
-    let i1 =
-        (1.0 / 24.0) * u1
-        + (5.0 / 12.0) * u2
-        + (13.0 / 24.0) * u3;
+    let i1 = (1.0 / 24.0) * u1 + (5.0 / 12.0) * u2 + (13.0 / 24.0) * u3;
 
-    let i2 =
-        (13.0 / 24.0) * u2
-        + (5.0 / 12.0) * u3
-        + (1.0 / 24.0) * u4;
+    let i2 = (13.0 / 24.0) * u2 + (5.0 / 12.0) * u3 + (1.0 / 24.0) * u4;
 
     // =====================================================
     // 2. Smoothness indicators
     // =====================================================
 
     let beta0 =
-        (52.0 / 3.0)
-        * (u0 - 2.0*u1 + u2).powi(2)
-        + 4.0
-        * (u0 - 3.0*u1 + 2.0*u2).powi(2);
+        (52.0 / 3.0) * (u0 - 2.0 * u1 + u2).powi(2) + 4.0 * (u0 - 3.0 * u1 + 2.0 * u2).powi(2);
 
-    let beta1 =
-        (52.0 / 3.0)
-        * (u1 - 2.0*u2 + u3).powi(2)
-        + 4.0
-        * (u3 - u2).powi(2);
+    let beta1 = (52.0 / 3.0) * (u1 - 2.0 * u2 + u3).powi(2) + 4.0 * (u3 - u2).powi(2);
 
-    let beta2 =
-        (52.0 / 3.0)
-        * (u2 - 2.0*u3 + u4).powi(2)
-        + 4.0
-        * (u3 - u2).powi(2);
+    let beta2 = (52.0 / 3.0) * (u2 - 2.0 * u3 + u4).powi(2) + 4.0 * (u3 - u2).powi(2);
 
     // =====================================================
     // 3. Shi-Hu-Shu positive/negative weight splitting
@@ -493,15 +400,9 @@ pub fn weno5_left_integral01(u: [f64; 5]) -> f64 {
     // 6. Positive and negative WENO integrals
     // =====================================================
 
-    let i_plus =
-        wp0 * i0
-        + wp1 * i1
-        + wp2 * i2;
+    let i_plus = wp0 * i0 + wp1 * i1 + wp2 * i2;
 
-    let i_minus =
-        wm0 * i0
-        + wm1 * i1
-        + wm2 * i2;
+    let i_minus = wm0 * i0 + wm1 * i1 + wm2 * i2;
 
     // =====================================================
     // 7. Final WENO integral
@@ -511,20 +412,13 @@ pub fn weno5_left_integral01(u: [f64; 5]) -> f64 {
 }
 
 pub fn weno5_symmetric_integral01(u: [f64; 6]) -> f64 {
-
     // =====================================================
     // 1. Left-biased five-point stencil
     //
     // [-3/4, -1/4, 1/4, 3/4, 5/4]
     // =====================================================
 
-    let u_left = [
-        u[0],
-        u[1],
-        u[2],
-        u[3],
-        u[4],
-    ];
+    let u_left = [u[0], u[1], u[2], u[3], u[4]];
 
     let i_left = weno5_left_integral01(u_left);
 
@@ -536,13 +430,7 @@ pub fn weno5_symmetric_integral01(u: [f64; 6]) -> f64 {
     // Mirror transformation: x -> 1-x
     // =====================================================
 
-    let u_right = [
-        u[5],
-        u[4],
-        u[3],
-        u[2],
-        u[1],
-    ];
+    let u_right = [u[5], u[4], u[3], u[2], u[1]];
 
     let i_right = weno5_left_integral01(u_right);
 
@@ -553,15 +441,9 @@ pub fn weno5_symmetric_integral01(u: [f64; 6]) -> f64 {
     0.5 * (i_left + i_right)
 }
 
-
-fn residual_u_half(
-    u: [f64; 4],
-    u_half: f64,
-    conservative: f64,
-) -> f64 {
+fn residual_u_half(u: [f64; 4], u_half: f64, conservative: f64) -> f64 {
     weno5_integral_01(u, u_half) - conservative
 }
-
 
 fn bisection_u_half(
     u: [f64; 4],
@@ -571,7 +453,6 @@ fn bisection_u_half(
     mut fa: f64,
     mut fb: f64,
 ) -> f64 {
-
     if fa.abs() <= constant::TOL {
         return left;
     }
@@ -585,7 +466,6 @@ fn bisection_u_half(
     }
 
     for _ in 0..constant::MAX_ITER {
-
         let mid = left + 0.5 * (right - left);
 
         // Floating-point stagnation
@@ -595,16 +475,14 @@ fn bisection_u_half(
 
         let fm = residual_u_half(u, mid, conservative);
 
-        if fm.abs() <= constant::TOL
-            || (right - left).abs() <= constant::TOL {
+        if fm.abs() <= constant::TOL || (right - left).abs() <= constant::TOL {
             return mid;
         }
 
         if fa * fm <= 0.0 {
             right = mid;
             fb = fm;
-        }
-        else {
+        } else {
             left = mid;
             fa = fm;
         }
@@ -613,23 +491,13 @@ fn bisection_u_half(
     left + 0.5 * (right - left)
 }
 
-
-pub fn solve_u_half_bisection(
-    u: [f64; 4],
-    conservative: f64,
-    left: f64,
-    right: f64,
-) -> f64 {
-
+pub fn solve_u_half_bisection(u: [f64; 4], conservative: f64, left: f64, right: f64) -> f64 {
     // =====================================================
     // 1. Smooth cubic predictor
     // =====================================================
 
     let baseline =
-        -(9.0 / 32.0) * u[0]
-        + (25.0 / 32.0) * u[1]
-        + (25.0 / 32.0) * u[2]
-        - (9.0 / 32.0) * u[3];
+        -(9.0 / 32.0) * u[0] + (25.0 / 32.0) * u[1] + (25.0 / 32.0) * u[2] - (9.0 / 32.0) * u[3];
 
     // =====================================================
     // 2. Ensure left < right
@@ -646,16 +514,13 @@ pub fn solve_u_half_bisection(
     // =====================================================
 
     if left == right {
-
         let f = residual_u_half(u, left, conservative);
 
         if f.abs() <= constant::TOL {
             return left;
         }
 
-        panic!(
-            "Zero-width search interval does not satisfy conservation!"
-        );
+        panic!("Zero-width search interval does not satisfy conservation!");
     }
 
     // =====================================================
@@ -672,11 +537,7 @@ pub fn solve_u_half_bisection(
     }
 
     for j in 1..=constant::N_SCAN {
-
-        let xb = left
-            + (right - left)
-            * (j as f64)
-            / (constant::N_SCAN as f64);
+        let xb = left + (right - left) * (j as f64) / (constant::N_SCAN as f64);
 
         let fb = residual_u_half(u, xb, conservative);
 
@@ -684,18 +545,9 @@ pub fn solve_u_half_bisection(
         if fb.abs() <= constant::TOL {
             roots.push(xb);
         }
-
         // Sign change: bracketed root
         else if fa * fb < 0.0 {
-
-            let root = bisection_u_half(
-                u,
-                conservative,
-                xa,
-                xb,
-                fa,
-                fb,
-            );
+            let root = bisection_u_half(u, conservative, xa, xb, fa, fb);
 
             roots.push(root);
         }
@@ -709,7 +561,6 @@ pub fn solve_u_half_bisection(
     // =====================================================
 
     if roots.is_empty() {
-
         panic!(
             "No root found inside search interval [{}, {}]. \
              Residual(left) = {}, Residual(right) = {}",
@@ -733,11 +584,9 @@ pub fn solve_u_half_bisection(
     let mut unique_roots: Vec<f64> = Vec::new();
 
     for root in roots {
-
         if unique_roots.is_empty()
-            || (root - unique_roots[unique_roots.len() - 1]).abs()
-                > 10.0 * constant::TOL {
-
+            || (root - unique_roots[unique_roots.len() - 1]).abs() > 10.0 * constant::TOL
+        {
             unique_roots.push(root);
         }
     }
@@ -748,269 +597,225 @@ pub fn solve_u_half_bisection(
 
     unique_roots
         .into_iter()
-        .min_by(|a, b| {
-            (a - baseline).abs()
-                .total_cmp(&(b - baseline).abs())
-        })
+        .min_by(|a, b| (a - baseline).abs().total_cmp(&(b - baseline).abs()))
         .unwrap()
 }
-
-
-
-
-
-
-
 
 #[cfg(test)]
 
 mod test {
 
     use crate::{constant, pr};
-    fn residual(u:[f64;5],u_half: f64, consesrvative: f64) 
-    -> f64{
-        u_half*u_half - consesrvative
+    fn residual(u: [f64; 5], u_half: f64, consesrvative: f64) -> f64 {
+        u_half * u_half - consesrvative
     }
 
-    fn approx_eq(a: f64, b: f64, tol: f64) ->bool {
-        if (a-b).abs() <= tol {
-            true
-        }
-        else {
-            false
-        }
+    fn approx_eq(a: f64, b: f64, tol: f64) -> bool {
+        if (a - b).abs() <= tol { true } else { false }
     }
 
     fn target_fn(u: f64) -> f64 {
         u.exp()
     }
     #[test]
-    fn bisection_test(){
-        let result_test = pr::bisection(residual,[1.0,2.0,3.0,4.0,5.0],2.0,0.5,2.0);
-        assert!(approx_eq(result_test, 2.0_f64.sqrt(),1e-10));
+    fn bisection_test() {
+        let result_test = pr::bisection(residual, [1.0, 2.0, 3.0, 4.0, 5.0], 2.0, 0.5, 2.0);
+        assert!(approx_eq(result_test, 2.0_f64.sqrt(), 1e-10));
     }
 
     #[test]
-    fn weno5_integral_half_test(){
+    fn weno5_integral_half_test() {
         let h = 0.1;
-        let stencil = [target_fn(-2.0*h), 
-            target_fn(-1.0*h),
+        let stencil = [
+            target_fn(-2.0 * h),
+            target_fn(-1.0 * h),
             1.0,
-            target_fn(1.0*h),
-            target_fn(2.0*h)];
+            target_fn(1.0 * h),
+            target_fn(2.0 * h),
+        ];
         let result = pr::weno5_integral_half(stencil);
-        let std_result = (0.5*h).exp()-1.0;
-        let std_result = std_result/h;
-        println!("{:2}",result);
-        println!("std result {:2}",std_result);
-        assert!(approx_eq(result, std_result,0.001));
+        let std_result = (0.5 * h).exp() - 1.0;
+        let std_result = std_result / h;
+        println!("{:2}", result);
+        println!("std result {:2}", std_result);
+        assert!(approx_eq(result, std_result, 0.001));
     }
 
     #[test]
     fn weno6_integral_half_test() {
         let h = 0.1;
-        let stencil = [target_fn(-2.0*h), 
-            target_fn(-1.0*h),
+        let stencil = [
+            target_fn(-2.0 * h),
+            target_fn(-1.0 * h),
             1.0,
-            target_fn(1.0*h),
-            target_fn(2.0*h)];
-        let result = pr::weno6_integral_half(stencil,target_fn(0.25*h));
-        let std_result = (0.5*h).exp()-1.0;
-        let std_result = std_result/h;
-        println!("{:2}",result);
-        println!("std result {:2}",std_result);
-        assert!(approx_eq(result, std_result,0.001));
+            target_fn(1.0 * h),
+            target_fn(2.0 * h),
+        ];
+        let result = pr::weno6_integral_half(stencil, target_fn(0.25 * h));
+        let std_result = (0.5 * h).exp() - 1.0;
+        let std_result = std_result / h;
+        println!("{:2}", result);
+        println!("std result {:2}", std_result);
+        assert!(approx_eq(result, std_result, 0.001));
     }
 
-    
-#[test]
-fn solve_u_quat_bisection_test() {
+    #[test]
+    fn solve_u_quat_bisection_test() {
+        // Smooth stencil
+        let u = [0.8, 0.9, 1.0, 1.1, 1.2];
 
-    // Smooth stencil
-    let u = [
-        0.8,
-        0.9,
-        1.0,
-        1.1,
-        1.2,
-    ];
+        // Prescribed exact solution
+        let u_quat_exact = 1.05;
 
-    // Prescribed exact solution
-    let u_quat_exact = 1.05;
+        // Construct conservative constraint
+        let conservative = pr::weno6_integral_half(u, u_quat_exact);
 
-    // Construct conservative constraint
-    let conservative = pr::weno6_integral_half(
-        u,
-        u_quat_exact,
-    );
+        // Search interval
+        let left = 1.049;
+        let right = 1.051;
 
-    // Search interval
-    let left = 1.049;
-    let right = 1.051;
+        // Solve
+        let u_quat = pr::solve_u_quat_bisection(u, conservative, left, right);
 
-    // Solve
-    let u_quat = pr::solve_u_quat_bisection(
-        u,
-        conservative,
-        left,
-        right,
-    );
+        // Check root recovery
+        let tol = 1e-8;
 
-    // Check root recovery
-    let tol = 1e-8;
+        assert!(
+            (u_quat - u_quat_exact).abs() < tol,
+            "u_quat = {}, expected = {}, error = {}",
+            u_quat,
+            u_quat_exact,
+            (u_quat - u_quat_exact).abs(),
+        );
 
-    assert!(
-        (u_quat - u_quat_exact).abs() < tol,
-        "u_quat = {}, expected = {}, error = {}",
-        u_quat,
-        u_quat_exact,
-        (u_quat - u_quat_exact).abs(),
-    );
+        // Check conservative constraint
+        let recovered_conservative = pr::weno6_integral_half(u, u_quat);
 
-    // Check conservative constraint
-    let recovered_conservative =
-        pr::weno6_integral_half(u, u_quat);
+        assert!(
+            (recovered_conservative - conservative).abs() < tol,
+            "Conservation error = {}",
+            (recovered_conservative - conservative).abs(),
+        );
+    }
 
-    assert!(
-        (recovered_conservative - conservative).abs() < tol,
-        "Conservation error = {}",
-        (recovered_conservative - conservative).abs(),
-    );
-}
+    #[test]
+    fn weno5_left_integral01_exp_test() {
+        // U(x) = exp(x)
 
+        let u = [
+            (-0.75_f64).exp(),
+            (-0.25_f64).exp(),
+            (0.25_f64).exp(),
+            (0.75_f64).exp(),
+            (1.25_f64).exp(),
+        ];
 
-#[test]
-fn weno5_left_integral01_exp_test() {
+        let result = pr::weno5_left_integral01(u);
 
-    // U(x) = exp(x)
+        // Exact integral: integral_0^1 exp(x) dx = e - 1
+        let exact = std::f64::consts::E - 1.0;
 
-    let u = [
-        (-0.75_f64).exp(),
-        (-0.25_f64).exp(),
-        (0.25_f64).exp(),
-        (0.75_f64).exp(),
-        (1.25_f64).exp(),
-    ];
+        let error = (result - exact).abs();
 
-    let result = pr::weno5_left_integral01(u);
+        println!("WENO5 left integral  = {:.12}", result);
+        println!("Exact integral       = {:.12}", exact);
+        println!("Absolute error       = {:.12e}", error);
 
-    // Exact integral: integral_0^1 exp(x) dx = e - 1
-    let exact = std::f64::consts::E - 1.0;
+        assert!(
+            error < 2e-3,
+            "WENO5 left integral error too large: {}",
+            error,
+        );
+    }
 
-    let error = (result - exact).abs();
+    #[test]
+    fn weno5_symmetric_integral01_exp_test() {
+        // U(x) = exp(x)
 
-    println!("WENO5 left integral  = {:.12}", result);
-    println!("Exact integral       = {:.12}", exact);
-    println!("Absolute error       = {:.12e}", error);
+        let u = [
+            (-0.75_f64).exp(),
+            (-0.25_f64).exp(),
+            (0.25_f64).exp(),
+            (0.75_f64).exp(),
+            (1.25_f64).exp(),
+            (1.75_f64).exp(),
+        ];
 
-    assert!(
-        error < 2e-3,
-        "WENO5 left integral error too large: {}",
-        error,
-    );
-}
+        let result = pr::weno5_symmetric_integral01(u);
 
+        // Exact integral: integral_0^1 exp(x) dx = e - 1
+        let exact = std::f64::consts::E - 1.0;
 
-#[test]
-fn weno5_symmetric_integral01_exp_test() {
+        let error = (result - exact).abs();
 
-    // U(x) = exp(x)
+        println!("WENO5 symmetric integral = {:.12}", result);
+        println!("Exact integral            = {:.12}", exact);
+        println!("Absolute error            = {:.12e}", error);
 
-    let u = [
-        (-0.75_f64).exp(),
-        (-0.25_f64).exp(),
-        (0.25_f64).exp(),
-        (0.75_f64).exp(),
-        (1.25_f64).exp(),
-        (1.75_f64).exp(),
-    ];
+        assert!(
+            error < 2e-3,
+            "WENO5 symmetric integral error too large: {}",
+            error,
+        );
+    }
 
-    let result = pr::weno5_symmetric_integral01(u);
+    #[test]
+    fn solve_u_half_bisection_exp_test() {
+        // U(x) = exp(x)
 
-    // Exact integral: integral_0^1 exp(x) dx = e - 1
-    let exact = std::f64::consts::E - 1.0;
+        // Known point values:
+        //
+        // u[0] = U(-3/4)
+        // u[1] = U(-1/4)
+        // u[2] = U( 5/4)
+        // u[3] = U( 7/4)
 
-    let error = (result - exact).abs();
+        let u = [
+            (-0.75_f64).exp(),
+            (-0.25_f64).exp(),
+            (1.25_f64).exp(),
+            (1.75_f64).exp(),
+        ];
 
-    println!("WENO5 symmetric integral = {:.12}", result);
-    println!("Exact integral            = {:.12}", exact);
-    println!("Absolute error            = {:.12e}", error);
+        // Exact unknown value
+        let u_half_exact = (0.5_f64).exp();
 
-    assert!(
-        error < 2e-3,
-        "WENO5 symmetric integral error too large: {}",
-        error,
-    );
-}
+        // Exact conservative integral
+        let conservative = std::f64::consts::E - 1.0;
 
+        // Search interval
+        let left = 1.5;
+        let right = 1.8;
 
-#[test]
-fn solve_u_half_bisection_exp_test() {
+        // Solve for U(1/2)
+        let result = pr::solve_u_half_bisection(u, conservative, left, right);
 
-    // U(x) = exp(x)
+        // Check reconstructed value
+        let error = (result - u_half_exact).abs();
 
-    // Known point values:
-    //
-    // u[0] = U(-3/4)
-    // u[1] = U(-1/4)
-    // u[2] = U( 5/4)
-    // u[3] = U( 7/4)
+        println!("Reconstructed U(1/2) = {:.12}", result);
+        println!("Exact U(1/2)         = {:.12}", u_half_exact);
+        println!("Absolute error       = {:.12e}", error);
 
-    let u = [
-        (-0.75_f64).exp(),
-        (-0.25_f64).exp(),
-        (1.25_f64).exp(),
-        (1.75_f64).exp(),
-    ];
+        assert!(
+            error < 1.5e-2,
+            "U(1/2) reconstruction error too large: {}",
+            error,
+        );
 
-    // Exact unknown value
-    let u_half_exact = (0.5_f64).exp();
+        // Check conservative constraint
+        let recovered_conservative = pr::weno5_integral_01(u, result);
 
-    // Exact conservative integral
-    let conservative = std::f64::consts::E - 1.0;
+        let conservation_error = (recovered_conservative - conservative).abs();
 
-    // Search interval
-    let left = 1.5;
-    let right = 1.8;
+        println!("Conservative integral = {:.12}", recovered_conservative);
+        println!("Exact integral        = {:.12}", conservative);
+        println!("Conservation error    = {:.12e}", conservation_error);
 
-    // Solve for U(1/2)
-    let result = pr::solve_u_half_bisection(
-        u,
-        conservative,
-        left,
-        right,
-    );
-
-    // Check reconstructed value
-    let error = (result - u_half_exact).abs();
-
-    println!("Reconstructed U(1/2) = {:.12}", result);
-    println!("Exact U(1/2)         = {:.12}", u_half_exact);
-    println!("Absolute error       = {:.12e}", error);
-
-    assert!(
-        error < 1.5e-2,
-        "U(1/2) reconstruction error too large: {}",
-        error,
-    );
-
-    // Check conservative constraint
-    let recovered_conservative =
-        pr::weno5_integral_01(u, result);
-
-    let conservation_error =
-        (recovered_conservative - conservative).abs();
-
-    println!("Conservative integral = {:.12}", recovered_conservative);
-    println!("Exact integral        = {:.12}", conservative);
-    println!("Conservation error    = {:.12e}", conservation_error);
-
-    assert!(
-        conservation_error < 1e-8,
-        "Conservation constraint not satisfied: {}",
-        conservation_error,
-    );
-}
-
-
+        assert!(
+            conservation_error < 1e-8,
+            "Conservation constraint not satisfied: {}",
+            conservation_error,
+        );
+    }
 }
